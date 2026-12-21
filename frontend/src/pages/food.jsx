@@ -4,6 +4,8 @@ import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import "./Food.css";
 
+const API_URL = import.meta.env.VITE_API_URL;
+
 const foodImages = {
   dosa: "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=700",
   idli: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=700",
@@ -69,7 +71,7 @@ function Food() {
         const token = localStorage.getItem("token");
 
         const response = await axios.get(
-          "http://localhost:5000/api/foods",
+          `${API_URL}/api/foods`,
           {
             headers: token
               ? { Authorization: `Bearer ${token}` }
@@ -80,7 +82,6 @@ function Food() {
         const foodData = response.data.foods || response.data;
 
         setFoods(Array.isArray(foodData) ? foodData : []);
-
       } catch (err) {
         setError(
           err.response?.data?.message ||
@@ -120,7 +121,7 @@ function Food() {
       setAddingFood(food._id);
 
       await axios.post(
-        "http://localhost:5000/api/cart/add",
+        `${API_URL}/api/cart/add`,
         {
           userId,
           foodId: food._id,
@@ -134,7 +135,6 @@ function Food() {
       );
 
       setMessage(`${food.name} added to cart successfully!`);
-
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -170,7 +170,6 @@ function Food() {
 
   return (
     <div className="food-page">
-
       <div className="food-heading">
         <h1>🍕 Welcome to Food Express</h1>
         <p>Delicious food is just one click away! 😋</p>
@@ -193,17 +192,15 @@ function Food() {
       )}
 
       <div className="food-container">
-
         {foods.map((food) => {
           const { image, fallback } = getFoodImage(food);
 
           const imageUrl = image.startsWith("http")
             ? image
-            : `http://localhost:5000/${image.replace(/^\/+/, "")}`;
+            : `${API_URL}/${image.replace(/^\/+/, "")}`;
 
           return (
             <div key={food._id} className="food-card">
-
               <img
                 src={imageUrl}
                 alt={food.name}
@@ -215,7 +212,6 @@ function Food() {
               />
 
               <div className="food-details">
-
                 <h2>{food.name}</h2>
 
                 <p className="food-description">
@@ -237,12 +233,10 @@ function Food() {
                     ? "Adding..."
                     : "🛒 Add to Cart"}
                 </button>
-
               </div>
             </div>
           );
         })}
-
       </div>
 
       <button
@@ -255,7 +249,6 @@ function Food() {
       >
         View My Cart 🛒
       </button>
-
     </div>
   );
 }

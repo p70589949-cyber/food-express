@@ -1,5 +1,8 @@
+
 import { useEffect, useState } from "react";
 import axios from "axios";
+
+const API_URL = import.meta.env.VITE_API_URL;
 
 function MyOrders() {
   const [orders, setOrders] = useState([]);
@@ -32,7 +35,7 @@ function MyOrders() {
         }
 
         const response = await axios.get(
-          `http://localhost:5000/api/orders/user/${userId}`,
+          `${API_URL}/api/orders/user/${userId}`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -69,10 +72,7 @@ function MyOrders() {
     return (
       <div style={{ padding: "30px" }}>
         <h1>📦 My Orders</h1>
-
-        <p style={{ color: "red" }}>
-          {error}
-        </p>
+        <p style={{ color: "red" }}>{error}</p>
       </div>
     );
   }
@@ -81,7 +81,6 @@ function MyOrders() {
     return (
       <div style={{ padding: "30px" }}>
         <h1>📦 My Orders</h1>
-
         <p>You have not placed any orders yet.</p>
       </div>
     );
@@ -107,13 +106,10 @@ function MyOrders() {
             marginBottom: "20px",
           }}
         >
-          <h2>
-            Order ID: {order._id}
-          </h2>
+          <h2>Order ID: {order._id}</h2>
 
           <p>
-            <strong>Status:</strong>{" "}
-            {order.status}
+            <strong>Status:</strong> {order.status}
           </p>
 
           <p>
@@ -138,27 +134,20 @@ function MyOrders() {
               <div
                 key={index}
                 style={{
-                  borderTop:
-                    "1px solid #eee",
+                  borderTop: "1px solid #eee",
                   padding: "10px 0",
                 }}
               >
                 <p>
                   <strong>
-                    {item.foodId?.name ||
-                      "Food Item"}
+                    {item.foodId?.name || "Food Item"}
                   </strong>
                 </p>
 
-                <p>
-                  Quantity: {item.quantity}
-                </p>
+                <p>Quantity: {item.quantity}</p>
 
                 {item.foodId?.price && (
-                  <p>
-                    Price: ₹
-                    {item.foodId.price}
-                  </p>
+                  <p>Price: ₹{item.foodId.price}</p>
                 )}
               </div>
             ))}

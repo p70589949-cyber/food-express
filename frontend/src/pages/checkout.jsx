@@ -1,6 +1,9 @@
+
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+
+const API_URL = import.meta.env.VITE_API_URL;
 
 function Checkout() {
   const navigate = useNavigate();
@@ -31,7 +34,7 @@ function Checkout() {
         }
 
         const response = await axios.get(
-          `http://localhost:5000/api/cart/${userId}`,
+          `${API_URL}/api/cart/${userId}`,
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -100,7 +103,7 @@ function Checkout() {
       }));
 
       const response = await axios.post(
-        "http://localhost:5000/api/orders",
+        `${API_URL}/api/orders`,
         {
           userId: userId,
           items: orderItems,
@@ -182,9 +185,7 @@ function Checkout() {
         >
           <strong>{item.foodId.name}</strong>
 
-          <p>
-            Quantity: {item.quantity}
-          </p>
+          <p>Quantity: {item.quantity}</p>
 
           <p>
             Price: ₹
@@ -217,12 +218,8 @@ function Checkout() {
           <input
             type="radio"
             value="Cash on Delivery"
-            checked={
-              paymentMethod === "Cash on Delivery"
-            }
-            onChange={(e) =>
-              setPaymentMethod(e.target.value)
-            }
+            checked={paymentMethod === "Cash on Delivery"}
+            onChange={(e) => setPaymentMethod(e.target.value)}
           />
           Cash on Delivery
         </label>
@@ -233,12 +230,8 @@ function Checkout() {
           <input
             type="radio"
             value="Online Payment"
-            checked={
-              paymentMethod === "Online Payment"
-            }
-            onChange={(e) =>
-              setPaymentMethod(e.target.value)
-            }
+            checked={paymentMethod === "Online Payment"}
+            onChange={(e) => setPaymentMethod(e.target.value)}
           />
           Online Payment
         </label>

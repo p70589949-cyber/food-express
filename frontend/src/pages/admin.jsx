@@ -1,6 +1,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
+
+const API_URL = import.meta.env.VITE_API_URL;
 import { useNavigate } from "react-router-dom";
 import "./admin.css";
 
@@ -47,7 +49,7 @@ function Admin() {
       setLoadingFoods(true);
 
       const response = await axios.get(
-        "http://localhost:5000/api/foods",
+        `${API_URL}/api/foods`,
         getAuthConfig()
       );
 
@@ -67,7 +69,7 @@ function Admin() {
       setLoadingOrders(true);
 
       const response = await axios.get(
-        "http://localhost:5000/api/orders",
+        `${API_URL}/api/orders`,
         getAuthConfig()
       );
 
@@ -87,7 +89,7 @@ function Admin() {
       setLoadingCustomers(true);
 
       const response = await axios.get(
-        "http://localhost:5000/api/users",
+        `${API_URL}/api/users`,
         getAuthConfig()
       );
 
@@ -116,8 +118,8 @@ function Admin() {
     const loadInitialData = async () => {
       try {
         const [foodsResponse, ordersResponse] = await Promise.all([
-          axios.get("http://localhost:5000/api/foods", getAuthConfig()),
-          axios.get("http://localhost:5000/api/orders", getAuthConfig()),
+          axios.get(`${API_URL}/api/foods`, getAuthConfig()),
+          axios.get(`${API_URL}/api/orders`, getAuthConfig()),
         ]);
 
         if (cancelled) {
@@ -188,7 +190,7 @@ function Admin() {
       setSavingFood(true);
 
       await axios.post(
-        "http://localhost:5000/api/foods/add",
+        `${API_URL}/api/foods/add`,
         {
           ...foodForm,
           price: Number(foodForm.price),
@@ -233,7 +235,7 @@ function Admin() {
       setSavingFood(true);
 
       await axios.put(
-        `http://localhost:5000/api/foods/${editingFood._id}`,
+        `${API_URL}/api/foods/${editingFood._id}`,
         {
           ...foodForm,
           price: Number(foodForm.price),
@@ -260,7 +262,7 @@ function Admin() {
 
     try {
       await axios.delete(
-        `http://localhost:5000/api/foods/${id}`,
+        `${API_URL}/api/foods/${id}`,
         getAuthConfig()
       );
 
@@ -276,7 +278,7 @@ function Admin() {
   const handleOrderStatus = async (orderId, status) => {
     try {
       await axios.put(
-        `http://localhost:5000/api/orders/${orderId}/status`,
+        `${API_URL}/api/orders/${orderId}`,
         { status },
         getAuthConfig()
       );
