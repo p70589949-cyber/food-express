@@ -11,8 +11,8 @@ import Checkout from "./pages/checkout";
 
 import MyOrders from "./pages/myorders";
 
-import Admin from "./pages/admin";
-import AdminOrders from "./pages/adminorders";
+import Admin from "./pages/admin.jsx";
+import AdminOrders from "./pages/adminorders.jsx";
 
 import OrderConfirmation from "./pages/orderconfirmation";
 
@@ -45,9 +45,10 @@ function App() {
 
         {/* Order Confirmation */}
         <Route
-          path="/order-confirmation"
-          element={<OrderConfirmation />}
-        />
+    path="/orderconfirmation"
+    element={<OrderConfirmation />}
+    />
+        
 
         {/* Admin Dashboard */}
         <Route
