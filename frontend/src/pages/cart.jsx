@@ -13,14 +13,13 @@ function Cart() {
   useEffect(() => {
     const loadCart = async () => {
       try {
+        setLoading(true);
+
         const token = localStorage.getItem("token");
-        const user = JSON.parse(
-          localStorage.getItem("user")
-        );
+        const user = JSON.parse(localStorage.getItem("user") || "null");
 
         if (!token || !user) {
           setError("Please login first.");
-          setLoading(false);
           return;
         }
 
@@ -28,7 +27,6 @@ function Cart() {
 
         if (!userId) {
           setError("User ID not found. Please login again.");
-          setLoading(false);
           return;
         }
 
@@ -44,10 +42,9 @@ function Cart() {
         setCart(response.data.cart || null);
         setError("");
       } catch (err) {
-        console.error(err);
+        console.error("LOAD CART ERROR:", err);
         setError(
-          err.response?.data?.message ||
-            "Unable to load cart."
+          err.response?.data?.message || "Unable to load cart."
         );
       } finally {
         setLoading(false);
@@ -57,34 +54,29 @@ function Cart() {
     loadCart();
   }, [refresh]);
 
+  const getUserDetails = () => {
+    const token = localStorage.getItem("token");
+    const user = JSON.parse(localStorage.getItem("user") || "null");
+
+    const userId = user?._id || user?.id || user?.userId;
+
+    return { token, userId };
+  };
+
   const updateQuantity = async (foodId, quantity) => {
     if (quantity < 1) return;
 
     try {
-      const token = localStorage.getItem("token");
-      const user = JSON.parse(
-        localStorage.getItem("user")
-      );
+      const { token, userId } = getUserDetails();
 
-      if (!token || !user) {
-        setError("Please login first.");
-        return;
-      }
-
-      const userId = user._id || user.id || user.userId;
-
-      if (!userId) {
-        setError("User ID not found. Please login again.");
+      if (!token || !userId) {
+        setError("Please login again.");
         return;
       }
 
       await axios.put(
         `${API_URL}/api/cart/update`,
-        {
-          userId,
-          foodId,
-          quantity,
-        },
+        { userId, foodId, quantity },
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -94,30 +86,19 @@ function Cart() {
 
       setRefresh((value) => value + 1);
     } catch (err) {
-      console.error(err);
+      console.error("UPDATE CART ERROR:", err);
       setError(
-        err.response?.data?.message ||
-          "Unable to update cart."
+        err.response?.data?.message || "Unable to update cart."
       );
     }
   };
 
   const removeFromCart = async (foodId) => {
     try {
-      const token = localStorage.getItem("token");
-      const user = JSON.parse(
-        localStorage.getItem("user")
-      );
+      const { token, userId } = getUserDetails();
 
-      if (!token || !user) {
-        setError("Please login first.");
-        return;
-      }
-
-      const userId = user._id || user.id || user.userId;
-
-      if (!userId) {
-        setError("User ID not found. Please login again.");
+      if (!token || !userId) {
+        setError("Please login again.");
         return;
       }
 
@@ -127,19 +108,16 @@ function Cart() {
           headers: {
             Authorization: `Bearer ${token}`,
           },
-          data: {
-            userId,
-            foodId,
-          },
+          data: { userId, foodId },
         }
       );
 
       setRefresh((value) => value + 1);
+      setError("");
     } catch (err) {
-      console.error(err);
+      console.error("REMOVE CART ERROR:", err);
       setError(
-        err.response?.data?.message ||
-          "Unable to remove item."
+        err.response?.data?.message || "Unable to remove item."
       );
     }
   };
@@ -152,7 +130,7 @@ function Cart() {
     );
   }
 
-  if (error) {
+  if (error && !cart) {
     return (
       <div style={{ padding: "30px" }}>
         <h1>🛒 My Cart</h1>
@@ -161,20 +139,36 @@ function Cart() {
     );
   }
 
-  if (!cart || !cart.items || cart.items.length === 0) {
+  // Remove invalid entries safely.
+  const validItems = (Array.isArray(cart?.items) ? cart.items : []).filter(
+    (item) =>
+      item &&
+      item.foodId &&
+      typeof item.foodId === "object" &&
+      item.foodId._id &&
+      Number.isFinite(Number(item.foodId.price)) &&
+      Number(item.quantity) > 0
+  );
+
+  const totalAmount = validItems.reduce(
+    (total, item) =>
+      total +
+      Number(item.foodId.price) * Number(item.quantity),
+    0
+  );
+
+  if (validItems.length === 0) {
     return (
-      <div style={{ padding: "30px" }}>
+      <div style={{ padding: "30px", maxWidth: "900px", margin: "0 auto" }}>
         <h1>🛒 My Cart</h1>
         <p>Your cart is empty.</p>
+        {error && <p style={{ color: "red" }}>{error}</p>}
+        <button onClick={() => (window.location.href = "/menu")}>
+          Browse Food
+        </button>
       </div>
     );
   }
-
-  const totalAmount = cart.items.reduce(
-    (total, item) =>
-      total + item.foodId.price * item.quantity,
-    0
-  );
 
   return (
     <div
@@ -186,7 +180,9 @@ function Cart() {
     >
       <h1>🛒 My Cart</h1>
 
-      {cart.items.map((item) => (
+      {error && <p style={{ color: "red" }}>{error}</p>}
+
+      {validItems.map((item) => (
         <div
           key={item.foodId._id}
           style={{
@@ -201,8 +197,7 @@ function Cart() {
           <p>{item.foodId.description}</p>
 
           <p>
-            <strong>Category:</strong>{" "}
-            {item.foodId.category}
+            <strong>Category:</strong> {item.foodId.category}
           </p>
 
           <p>
@@ -212,31 +207,20 @@ function Cart() {
           <div style={{ margin: "15px 0" }}>
             <button
               onClick={() =>
-                updateQuantity(
-                  item.foodId._id,
-                  item.quantity - 1
-                )
+                updateQuantity(item.foodId._id, Number(item.quantity) - 1)
               }
-              disabled={item.quantity <= 1}
+              disabled={Number(item.quantity) <= 1}
             >
               −
             </button>
 
-            <span
-              style={{
-                margin: "0 15px",
-                fontWeight: "bold",
-              }}
-            >
+            <span style={{ margin: "0 15px", fontWeight: "bold" }}>
               {item.quantity}
             </span>
 
             <button
               onClick={() =>
-                updateQuantity(
-                  item.foodId._id,
-                  item.quantity + 1
-                )
+                updateQuantity(item.foodId._id, Number(item.quantity) + 1)
               }
             >
               +
@@ -246,15 +230,11 @@ function Cart() {
           <p>
             <strong>
               Item Total: ₹
-              {item.foodId.price * item.quantity}
+              {Number(item.foodId.price) * Number(item.quantity)}
             </strong>
           </p>
 
-          <button
-            onClick={() =>
-              removeFromCart(item.foodId._id)
-            }
-          >
+          <button onClick={() => removeFromCart(item.foodId._id)}>
             Remove
           </button>
         </div>
