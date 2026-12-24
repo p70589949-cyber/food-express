@@ -1,10 +1,32 @@
 
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
-
-const API_URL = import.meta.env.VITE_API_URL;
 import { useNavigate } from "react-router-dom";
 import "./admin.css";
+
+const API_URL = import.meta.env.VITE_API_URL;
+
+const FALLBACK_IMAGE =
+  "https://placehold.co/100x80?text=Food";
+
+// Convert relative image paths into backend URLs
+function getImageUrl(image) {
+  if (!image || typeof image !== "string" || !image.trim()) {
+    return FALLBACK_IMAGE;
+  }
+
+  const value = image.trim();
+
+  if (/^(https?:\/\/|data:|blob:)/i.test(value)) {
+    return value;
+  }
+
+  if (!API_URL) {
+    return FALLBACK_IMAGE;
+  }
+
+  return `${API_URL.replace(/\/+$/, "")}/${value.replace(/^\/+/, "")}`;
+}
 
 function Admin() {
   const navigate = useNavigate();
@@ -32,7 +54,10 @@ function Admin() {
     image: "",
   });
 
-  const getToken = useCallback(() => localStorage.getItem("token"), []);
+  const getToken = useCallback(
+    () => localStorage.getItem("token"),
+    []
+  );
 
   const getAuthConfig = useCallback(
     () => ({
@@ -106,7 +131,7 @@ function Admin() {
     }
   }, [getAuthConfig]);
 
-  // LOAD INITIAL DASHBOARD DATA
+  // LOAD INITIAL DATA
   useEffect(() => {
     if (!getToken()) {
       navigate("/login");
@@ -122,12 +147,14 @@ function Admin() {
           axios.get(`${API_URL}/api/orders`, getAuthConfig()),
         ]);
 
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
 
-        const foodsData = foodsResponse.data.foods || foodsResponse.data;
-        const ordersData = ordersResponse.data.orders || ordersResponse.data;
+        const foodsData =
+          foodsResponse.data.foods || foodsResponse.data;
+
+        const ordersData =
+          ordersResponse.data.orders || ordersResponse.data;
+
         setFoods(Array.isArray(foodsData) ? foodsData : []);
         setOrders(Array.isArray(ordersData) ? ordersData : []);
       } catch (error) {
@@ -152,13 +179,13 @@ function Admin() {
 
   // FOOD FORM CHANGE
   const handleFoodChange = (e) => {
-    setFoodForm({
-      ...foodForm,
+    setFoodForm((previous) => ({
+      ...previous,
       [e.target.name]: e.target.value,
-    });
+    }));
   };
 
-  // RESET FOOD FORM
+  // RESET FORM
   const resetFoodForm = () => {
     setFoodForm({
       name: "",
@@ -298,6 +325,29 @@ function Admin() {
     navigate("/login");
   };
 
+  // FOOD IMAGE COMPONENT
+  const FoodImage = ({ src, name, preview = false }) => {
+    const [imageSrc, setImageSrc] = useState(getImageUrl(src));
+
+    useEffect(() => {
+      setImageSrc(getImageUrl(src));
+    }, [src]);
+
+    return (
+      <img
+        className={preview ? "admin-food-preview" : "admin-food-image"}
+        src={imageSrc}
+        alt={name || "Food"}
+        loading="lazy"
+        onError={(e) => {
+          if (e.currentTarget.src !== FALLBACK_IMAGE) {
+            setImageSrc(FALLBACK_IMAGE);
+          }
+        }}
+      />
+    );
+  };
+
   // DASHBOARD
   const renderDashboard = () => (
     <div className="admin-content">
@@ -306,6 +356,7 @@ function Admin() {
           <h1>Dashboard</h1>
           <p>Welcome to Food Express Admin Panel.</p>
         </div>
+
         <button onClick={() => {
           loadFoods();
           loadOrders();
@@ -340,7 +391,7 @@ function Admin() {
               .reduce((total, order) =>
                 total + Number(order.totalAmount || 0), 0)}
           </strong>
-        </div>
+          </div>
       </div>
 
       <div className="admin-panel-card">
@@ -443,8 +494,23 @@ function Admin() {
               onChange={handleFoodChange}
             />
 
+            {foodForm.image.trim() && (
+              <div className="admin-image-preview-box">
+                <p>Image Preview</p>
+                <FoodImage
+                  src={foodForm.image}
+                  name={foodForm.name}
+                  preview
+                />
+              </div>
+            )}
+
             <button type="submit" disabled={savingFood}>
-              {savingFood ? "Saving..." : editingFood ? "Update Food" : "Add Food"}
+              {savingFood
+                ? "Saving..."
+                : editingFood
+                ? "Update Food"
+                : "Add Food"}
             </button>
 
             <button type="button" onClick={resetFoodForm}>
@@ -455,7 +521,7 @@ function Admin() {
       )}
 
       <div className="admin-panel-card">
-        <h2>Food Items</h2>
+        <h2>Food Items ({foods.length})</h2>
 
         {loadingFoods ? (
           <p>Loading foods...</p>
@@ -466,6 +532,7 @@ function Admin() {
             <table className="admin-table">
               <thead>
                 <tr>
+                  <th>Image</th>
                   <th>Name</th>
                   <th>Description</th>
                   <th>Category</th>
@@ -473,18 +540,34 @@ function Admin() {
                   <th>Actions</th>
                 </tr>
               </thead>
+
               <tbody>
                 {foods.map(food => (
                   <tr key={food._id}>
+                    <td>
+                      <FoodImage
+                        src={food.image}
+                        name={food.name}
+                      />
+                    </td>
+
                     <td>{food.name}</td>
                     <td>{food.description}</td>
                     <td>{food.category}</td>
                     <td>₹{food.price}</td>
+
                     <td>
-                      <button onClick={() => handleEditFood(food)}>
+                      <button
+                        className="edit-btn"
+                        onClick={() => handleEditFood(food)}
+                      >
                         Edit
                       </button>
-                      <button onClick={() => handleDeleteFood(food._id)}>
+
+                      <button
+                        className="delete-btn"
+                        onClick={() => handleDeleteFood(food._id)}
+                      >
                         Delete
                       </button>
                     </td>
@@ -506,6 +589,7 @@ function Admin() {
           <h1>Order Management</h1>
           <p>Manage customer orders.</p>
         </div>
+
         <button onClick={loadOrders}>Refresh Orders</button>
       </div>
 
@@ -526,6 +610,7 @@ function Admin() {
                   <th>Update Status</th>
                 </tr>
               </thead>
+
               <tbody>
                 {orders.map(order => (
                   <tr key={order._id}>
@@ -590,6 +675,7 @@ function Admin() {
                   <th>Address</th>
                 </tr>
               </thead>
+
               <tbody>
                 {customers.map(customer => (
                   <tr key={customer._id}>
