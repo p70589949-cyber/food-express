@@ -55,7 +55,7 @@ function AdminOrders() {
       }
 
       await axios.put(
-        `${import.meta.env.VITE_API_URL}/api/orders/${orderId}`,
+        `${import.meta.env.VITE_API_URL}/api/orders/${orderId}/status`,
         {
           status: status,
         },
