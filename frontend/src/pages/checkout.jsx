@@ -10,22 +10,23 @@ function Checkout() {
 
   const [cart, setCart] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [address, setAddress] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("Cash on Delivery");
-  const [error, setError] = useState("");
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [error, setError] = useState("");
+  const [address, setAddress] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState(
+    "Cash on Delivery"
+  );
+
+  const token = localStorage.getItem("token");
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const userId = user?._id || user?.id || user?.userId;
 
   useEffect(() => {
-    const fetchCart = async () => {
+    const loadCart = async () => {
       try {
-        setLoading(true);
-
-        const token = localStorage.getItem("token");
-        const user = JSON.parse(localStorage.getItem("user") || "null");
-        const userId = user?._id || user?.id || user?.userId;
-
         if (!token || !userId) {
-          setError("Please login to continue.");
+          setError("Please login first.");
+          setLoading(false);
           return;
         }
 
@@ -39,79 +40,63 @@ function Checkout() {
         );
 
         setCart(response.data.cart || null);
-        setError("");
       } catch (err) {
-        console.error("Error fetching cart:", err);
+        console.error("CHECKOUT CART ERROR:", err);
         setError(
-          err.response?.data?.message || "Unable to load your cart."
+          err.response?.data?.message || "Unable to load cart."
         );
       } finally {
         setLoading(false);
       }
     };
 
-    fetchCart();
-  }, []);
+    loadCart();
+  }, [token, userId]);
 
-  // Safely filter invalid cart entries.
-  const validItems = (Array.isArray(cart?.items) ? cart.items : []).filter(
-    (item) => {
-      if (!item || !item.foodId) return false;
-
-      if (typeof item.foodId !== "object") return false;
-
-      if (!item.foodId._id) return false;
-
-      const price = Number(item.foodId.price);
-      const quantity = Number(item.quantity);
-
-      return (
-        Number.isFinite(price) &&
-        price >= 0 &&
-        Number.isFinite(quantity) &&
-        quantity > 0
-      );
-    }
+  const validItems = (
+    Array.isArray(cart?.items) ? cart.items : []
+  ).filter(
+    (item) =>
+      item?.foodId?._id &&
+      Number(item.quantity) > 0 &&
+      Number.isFinite(Number(item.foodId.price))
   );
 
-  // Calculate total only from valid items.
-  const totalAmount = validItems.reduce((total, item) => {
-    return (
+  const totalAmount = validItems.reduce(
+    (total, item) =>
       total +
-      Number(item.foodId.price) * Number(item.quantity)
-    );
-  }, 0);
+      Number(item.foodId.price) * Number(item.quantity),
+    0
+  );
 
   const placeOrder = async () => {
+    if (!token || !userId) {
+      alert("Please login first.");
+      navigate("/login");
+      return;
+    }
+
+    if (validItems.length === 0) {
+      alert("Your cart is empty.");
+      return;
+    }
+
+    if (!address.trim()) {
+      alert("Please enter your delivery address.");
+      return;
+    }
+
     try {
-      setError("");
       setPlacingOrder(true);
-
-      const token = localStorage.getItem("token");
-      const user = JSON.parse(localStorage.getItem("user") || "null");
-      const userId = user?._id || user?.id || user?.userId;
-
-      if (!token || !userId) {
-        setError("Please login again.");
-        return;
-      }
-
-      if (validItems.length === 0) {
-        setError("Your cart has no valid food items.");
-        return;
-      }
-
-      if (!address.trim()) {
-        setError("Please enter your delivery address.");
-        return;
-      }
+      setError("");
 
       const orderItems = validItems.map((item) => ({
         foodId: item.foodId._id,
         quantity: Number(item.quantity),
       }));
 
-      const response = await axios.post(
+      // CREATE ORDER
+      const orderResponse = await axios.post(
         `${API_URL}/api/orders`,
         {
           userId,
@@ -127,18 +112,59 @@ function Checkout() {
         }
       );
 
-      localStorage.setItem(
-        "lastOrder",
-        JSON.stringify(response.data)
+      const createdOrder = orderResponse.data.order;
+
+      if (!createdOrder?._id) {
+        throw new Error("Order ID was not received.");
+      }
+
+      // CREATE DEMO PAYMENT RECORD
+      const paymentResponse = await axios.post(
+        `${API_URL}/api/payments`,
+        {
+          orderId: createdOrder._id,
+          userId,
+          amount: totalAmount,
+          paymentMethod,
+          transactionId: null,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
 
+      localStorage.setItem(
+        "lastOrder",
+        JSON.stringify({
+          ...orderResponse.data,
+          payment: paymentResponse.data.payment,
+        })
+      );
+
+      // CLEAR CART IN MONGODB
+      await axios.delete(
+        `${API_URL}/api/cart/clear/${userId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      alert("Order placed successfully!");
       navigate("/orderconfirmation");
     } catch (err) {
-      console.error("Order error:", err);
+      console.error(
+        "PLACE ORDER ERROR:",
+        err.response?.data || err.message
+      );
 
       setError(
         err.response?.data?.message ||
-          "Unable to place your order. Please try again."
+          err.message ||
+          "Unable to place order."
       );
     } finally {
       setPlacingOrder(false);
@@ -146,103 +172,70 @@ function Checkout() {
   };
 
   if (loading) {
-    return (
-      <div className="checkout-container">
-        <h2>Loading checkout...</h2>
-      </div>
-    );
-  }
-
-  if (error && !cart) {
-    return (
-      <div className="checkout-container">
-        <h1>Checkout</h1>
-        <p style={{ color: "red" }}>{error}</p>
-        <button onClick={() => navigate("/login")}>
-          Login
-        </button>
-      </div>
-    );
+    return <h2>Loading checkout...</h2>;
   }
 
   return (
-    <div className="checkout-container">
+    <div style={{ padding: "30px", maxWidth: "900px", margin: "auto" }}>
       <h1>Checkout</h1>
 
+      {error && (
+        <p style={{ color: "red" }}>{error}</p>
+      )}
+
+      <h2>Order Summary</h2>
+
       {validItems.length === 0 ? (
-        <div>
-          <h3>Your cart has no valid food items.</h3>
-          <button onClick={() => navigate("/foods")}>
-            Browse Food
-          </button>
-        </div>
+        <p>Your cart is empty. Please add food first.</p>
       ) : (
         <>
-          <h2>Order Summary</h2>
-
-          <div className="checkout-items">
-            {validItems.map((item) => (
-              <div
-                className="checkout-item"
-                key={item.foodId._id}
-              >
-                <h3>{item.foodId.name}</h3>
-
-                <p>Price: ₹{item.foodId.price}</p>
-
-                <p>Quantity: {item.quantity}</p>
-
-                <p>
-                  Subtotal: ₹
-                  {Number(item.foodId.price) *
-                    Number(item.quantity)}
-                </p>
-              </div>
-            ))}
-          </div>
+          {validItems.map((item) => (
+            <div key={item.foodId._id}>
+              <p>
+                {item.foodId.name} × {item.quantity}
+                {" — "}₹
+                {Number(item.foodId.price) *
+                  Number(item.quantity)}
+              </p>
+            </div>
+          ))}
 
           <h2>Total Amount: ₹{totalAmount}</h2>
-
-          <hr />
-
-          <h2>Delivery Details</h2>
-
-          <label>Delivery Address</label>
-
-          <textarea
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Enter your complete delivery address"
-            rows="4"
-          />
-
-          <h2>Payment Method</h2>
-
-          <select
-            value={paymentMethod}
-            onChange={(e) => setPaymentMethod(e.target.value)}
-          >
-            <option value="Cash on Delivery">
-              Cash on Delivery
-            </option>
-
-            <option value="Online Payment">
-              Online Payment
-            </option>
-          </select>
-
-          {error && (
-            <p style={{ color: "red" }}>{error}</p>
-          )}
-
-          <button
-            onClick={placeOrder}
-            disabled={placingOrder}
-          >
-            {placingOrder ? "Placing Order..." : "Place Order"}
-          </button>
         </>
       )}
+
+      <h3>Delivery Address</h3>
+
+      <textarea
+        value={address}
+        onChange={(e) => setAddress(e.target.value)}
+        placeholder="Enter your delivery address"
+        rows="4"
+        style={{ width: "100%", maxWidth: "400px" }}
+      />
+
+      <h3>Payment Method</h3>
+
+      <select
+        value={paymentMethod}
+        onChange={(e) => setPaymentMethod(e.target.value)}
+      >
+        <option value="Cash on Delivery">
+          Cash on Delivery
+        </option>
+        <option value="UPI">Demo UPI</option>
+        <option value="Card">Demo Card</option>
+      </select>
+
+      <br />
+      <br />
+
+      <button
+        onClick={placeOrder}
+        disabled={placingOrder || validItems.length === 0}
+      >
+        {placingOrder ? "Placing Order..." : "Place Order"}
+      </button>
     </div>
   );
 }

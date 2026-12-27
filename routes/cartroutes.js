@@ -16,7 +16,6 @@ router.post("/add", async (req, res) => {
       });
     }
 
-    // Check whether food exists
     const food = await Food.findById(foodId);
 
     if (!food) {
@@ -25,10 +24,8 @@ router.post("/add", async (req, res) => {
       });
     }
 
-    // Find user's cart
     let cart = await Cart.findOne({ userId });
 
-    // Create a new cart if one doesn't exist
     if (!cart) {
       cart = new Cart({
         userId,
@@ -39,7 +36,6 @@ router.post("/add", async (req, res) => {
         totalPrice: food.price * Number(quantity)
       });
     } else {
-      // Check whether food is already in cart
       const existingItem = cart.items.find(
         item => item.foodId.toString() === foodId
       );
@@ -53,7 +49,6 @@ router.post("/add", async (req, res) => {
         });
       }
 
-      // Calculate total price
       let total = 0;
 
       for (const item of cart.items) {
@@ -97,7 +92,6 @@ router.get("/:userId", async (req, res) => {
       .populate("userId")
       .populate("items.foodId");
 
-    // If cart doesn't exist, return an empty cart
     if (!cart) {
       return res.status(200).json({
         message: "Your cart is empty",
@@ -154,7 +148,6 @@ router.delete("/remove", async (req, res) => {
 
     cart.items.splice(itemIndex, 1);
 
-    // Recalculate total price
     let total = 0;
 
     for (const item of cart.items) {
@@ -224,7 +217,6 @@ router.put("/update", async (req, res) => {
 
     item.quantity = Number(quantity);
 
-    // Recalculate total price
     let total = 0;
 
     for (const cartItem of cart.items) {
@@ -250,6 +242,38 @@ router.put("/update", async (req, res) => {
 
   } catch (error) {
     console.log("UPDATE CART ERROR:", error);
+
+    res.status(500).json({
+      message: error.message
+    });
+  }
+});
+
+
+// CLEAR USER CART AFTER ORDER
+router.delete("/clear/:userId", async (req, res) => {
+  try {
+    const cart = await Cart.findOne({
+      userId: req.params.userId
+    });
+
+    if (!cart) {
+      return res.status(200).json({
+        message: "Cart is already empty"
+      });
+    }
+
+    cart.items = [];
+    cart.totalPrice = 0;
+
+    await cart.save();
+
+    res.status(200).json({
+      message: "Cart cleared successfully"
+    });
+
+  } catch (error) {
+    console.log("CLEAR CART ERROR:", error);
 
     res.status(500).json({
       message: error.message

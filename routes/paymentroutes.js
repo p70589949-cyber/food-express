@@ -13,26 +13,37 @@ router.post("/", async (req, res) => {
       transactionId
     } = req.body;
 
-    if (!orderId || !userId || !amount || !paymentMethod) {
+    if (!orderId || !userId || amount == null || !paymentMethod) {
       return res.status(400).json({
         message: "All payment fields are required"
+      });
+    }
+
+    if (!["Cash on Delivery", "UPI", "Card"].includes(paymentMethod)) {
+      return res.status(400).json({
+        message: "Invalid payment method"
+      });
+    }
+
+    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+      return res.status(400).json({
+        message: "Invalid payment amount"
       });
     }
 
     const payment = new Payment({
       orderId,
       userId,
-      amount,
+      amount: Number(amount),
       paymentMethod,
-      transactionId,
-      paymentStatus:
-        paymentMethod === "Cash on Delivery" ? "Pending" : "Paid"
+      transactionId: transactionId || null,
+      paymentStatus: "Pending"
     });
 
     const savedPayment = await payment.save();
 
     res.status(201).json({
-      message: "Payment created successfully",
+      message: "Demo payment record created successfully",
       payment: savedPayment
     });
 
@@ -42,7 +53,6 @@ router.post("/", async (req, res) => {
     });
   }
 });
-
 
 // GET PAYMENT BY ORDER ID
 router.get("/order/:orderId", async (req, res) => {
@@ -71,17 +81,21 @@ router.get("/order/:orderId", async (req, res) => {
   }
 });
 
-
 // UPDATE PAYMENT STATUS
 router.put("/:id/status", async (req, res) => {
   try {
+    const { paymentStatus } = req.body;
+
+    if (!["Pending", "Paid", "Failed"].includes(paymentStatus)) {
+      return res.status(400).json({
+        message: "Invalid payment status"
+      });
+    }
+
     const payment = await Payment.findByIdAndUpdate(
       req.params.id,
-      {
-        paymentStatus: req.body.paymentStatus,
-        transactionId: req.body.transactionId
-      },
-      { new: true }
+      { paymentStatus },
+      { new: true, runValidators: true }
     );
 
     if (!payment) {
